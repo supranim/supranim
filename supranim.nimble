@@ -10,7 +10,7 @@ srcDir        = "src"
 requires "nim >= 2.2.10"
 requires "threading >= 0.3.0"
 requires "semver >= 1.2.3"
-requires "kapsis >= 0.5.0"
+requires "kapsis >= 0.5.1"
 
 requires "powpow >= 0.2.4"
 requires "supranim_tasks >= 0.1.0"
