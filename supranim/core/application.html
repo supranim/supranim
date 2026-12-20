@@ -16,10 +16,10 @@
 <link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAABmJLR0QA/wD/AP+gvaeTAAAACXBIWXMAAA3XAAAN1wFCKJt4AAAAB3RJTUUH4QQQEwksSS9ZWwAAAk1JREFUWMPtll2ITVEUx39nn/O7Y5qR8f05wtCUUr6ZIS++8pEnkZInPImneaCQ5METNdOkeFBKUhMPRIkHKfEuUZSUlGlKPN2TrgfncpvmnntnmlEyq1Z7t89/rf9a6+y99oZxGZf/XeIq61EdtgKXgdXA0xrYAvBjOIF1AI9zvjcC74BSpndrJPkBWDScTF8Aa4E3wDlgHbASaANmVqlcCnwHvgDvgVfAJ+AikAAvgfVZwLnSVZHZaOuKoQi3ZOMi4NkYkpe1p4J7A8BpYAD49hfIy/oqG0+hLomiKP2L5L+1ubn5115S+3OAn4EnwBlgMzCjyt6ZAnQCJ4A7wOs88iRJHvw50HoujuPBoCKwHWiosy8MdfZnAdcHk8dxXFJ3VQbQlCTJvRBCGdRbD4M6uc5glpY3eAihpN5S5w12diSEcCCEcKUO4ljdr15T76ur1FDDLIQQ3qv71EdDOe3Kxj3leRXyk+pxdWnFWod6Wt2bY3de3aSuUHcPBVimHs7mK9WrmeOF6lR1o9qnzskh2ar2qm1qizpfXaPeVGdlmGN5pb09qMxz1Xb1kLqgzn1RyH7JUXW52lr5e/Kqi9qpto7V1atuUzfnARrV7jEib1T76gG2qxdGmXyiekkt1GswPTtek0aBfJp6YySGBfWg2tPQ0FAYgf1stUfdmdcjarbYJEniKIq6gY/Aw+zWHAC+p2labGpqiorFYgGYCEzN7oQdQClN07O1/EfDyGgC0ALMBdYAi4FyK+4H3gLPsxfR1zRNi+NP7nH5J+QntnXe5B5mpfQAAAAASUVORK5CYII=">
 
 <!-- CSS -->
-<link rel="stylesheet" type="text/css" href="../../nimdoc.out.css?v=2.4.2">
+<link rel="stylesheet" type="text/css" href="../../nimdoc.out.css?v=2.4.4">
 
 <!-- JS -->
-<script type="text/javascript" src="../../dochack.js?v=2.4.2"></script>
+<script type="text/javascript" src="../../dochack.js?v=2.4.4"></script>
 </head>
 <body>
   <div class="document" id="documentId">
@@ -73,6 +73,11 @@
                                  foundRes: var bool) {.closure.}">ApplicationAssetsHandler</a></li>
 <li><a class="reference" href="#ApplicationThreadCallback" title="ApplicationThreadCallback = proc (app: ptr ApplicationObject) {.closure.}">ApplicationThreadCallback</a></li>
 <li><a class="reference" href="#JsonString" title="JsonString = string">JsonString</a></li>
+<li><a class="reference" href="#ServiceChan" title="ServiceChan = object
+  jobs*: ChannelPair[ServiceMsg] ## Main application -&gt; worker thread (`sender` sends jobs,
+                                 ## `receiver` receives them in the worker).
+  replies*: ChannelPair[ServiceMsg] ## Worker thread -&gt; main application (`sender` sends replies
+                                    ## in the worker, `receiver` receives them in the main app).">ServiceChan</a></li>
 <li><a class="reference" href="#ServiceMsg" title="ServiceMsg = object
   id*: int64
   action*: string
@@ -135,7 +140,7 @@
 
 </ul>
 <ul class="simple nested-toc-section">getServiceChan
-  <li><a class="reference" href="#getServiceChan%2CApplication%2Cstring" title="getServiceChan(app: Application; name: string): Chan[ServiceMsg]">getServiceChan(app: Application; name: string): Chan[ServiceMsg]</a></li>
+  <li><a class="reference" href="#getServiceChan%2CApplication%2Cstring" title="getServiceChan(app: Application; name: string): ServiceChan">getServiceChan(app: Application; name: string): ServiceChan</a></li>
 
 </ul>
 <ul class="simple nested-toc-section">getUuid
@@ -175,7 +180,7 @@
 
 </ul>
 <ul class="simple nested-toc-section">registerServiceChan
-  <li><a class="reference" href="#registerServiceChan%2CApplication%2Cstring%2CChan%5BServiceMsg%5D" title="registerServiceChan(app: Application; name: string; ch: Chan[ServiceMsg])">registerServiceChan(app: Application; name: string; ch: Chan[ServiceMsg])</a></li>
+  <li><a class="reference" href="#registerServiceChan%2CApplication%2Cstring%2CServiceChan" title="registerServiceChan(app: Application; name: string; ch: ServiceChan)">registerServiceChan(app: Application; name: string; ch: ServiceChan)</a></li>
 
 </ul>
 <ul class="simple nested-toc-section">sendServiceMsg
@@ -318,6 +323,18 @@
     
   </dd>
 </div>
+<div id="ServiceChan">
+  <dt><pre><a href="#ServiceChan"><span class="Identifier">ServiceChan</span></a> <span class="Other">=</span> <span class="Keyword">object</span>
+  <span class="Identifier">jobs</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">ChannelPair</span><span class="Other">[</span><a href="#ServiceMsg"><span class="Identifier">ServiceMsg</span></a><span class="Other">]</span> <span class="Comment">## Main application -&gt; worker thread (`sender` sends jobs,</span>
+                                 <span class="Comment">## `receiver` receives them in the worker).</span>
+  <span class="Identifier">replies</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">ChannelPair</span><span class="Other">[</span><a href="#ServiceMsg"><span class="Identifier">ServiceMsg</span></a><span class="Other">]</span> <span class="Comment">## Worker thread -&gt; main application (`sender` sends replies</span>
+                                    <span class="Comment">## in the worker, `receiver` receives them in the main app).</span></pre></dt>
+  <dd>
+    
+    Channel pairs of a <tt class="docutils literal"><span class="pre"><span class="Identifier">ThreadService</span></span></tt> (see <tt class="docutils literal"><span class="pre"><span class="Identifier">pkg</span><span class="Operator">/</span><span class="Identifier">threading</span><span class="Operator">/</span><span class="Identifier">channels</span></span></tt>): send on a pair's <tt class="docutils literal"><span class="pre"><span class="Identifier">sender</span></span></tt> half, receive on its <tt class="docutils literal"><span class="pre"><span class="Identifier">receiver</span></span></tt> half.
+    
+  </dd>
+</div>
 <div id="ServiceMsg">
   <dt><pre><a href="#ServiceMsg"><span class="Identifier">ServiceMsg</span></a> <span class="Other">=</span> <span class="Keyword">object</span>
   <span class="Identifier">id</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">int64</span>
@@ -325,7 +342,7 @@
   <span class="Identifier">payload</span><span class="Operator">*</span><span class="Other">:</span> <span class="Identifier">string</span></pre></dt>
   <dd>
     
-    Envelope exchanged between the main application and channel-based (<tt class="docutils literal"><span class="pre"><span class="Identifier">ThreadService</span></span></tt>) services. The <tt class="docutils literal"><span class="pre"><span class="Identifier">Application</span></span></tt> owns one <tt class="docutils literal"><span class="pre"><span class="Identifier">Chan</span><span class="Punctuation">[</span><span class="Identifier">ServiceMsg</span><span class="Punctuation">]</span></span></tt> per service, created at <tt class="docutils literal"><span class="pre"><span class="Identifier">start</span><span class="Operator">*</span><span class="Identifier">Service</span></span></tt> time and shared with the worker thread. There is no <tt class="docutils literal"><span class="pre"><span class="Identifier">close</span></span></tt> for <tt class="docutils literal"><span class="pre"><span class="Identifier">Chan</span></span></tt>; workers exit on the <tt class="docutils literal"><span class="pre"><span class="Identifier">ServiceStopAction</span></span></tt> poison pill sent by the generated <tt class="docutils literal"><span class="pre"><span class="Identifier">stop</span><span class="Operator">*</span><span class="Identifier">Service</span></span></tt> proc.
+    Envelope exchanged between the main application and channel-based (<tt class="docutils literal"><span class="pre"><span class="Identifier">ThreadService</span></span></tt>) services. The <tt class="docutils literal"><span class="pre"><span class="Identifier">Application</span></span></tt> owns one <tt class="docutils literal"><span class="pre"><span class="Identifier">ServiceChan</span></span></tt> per service, created at <tt class="docutils literal"><span class="pre"><span class="Identifier">start</span><span class="Operator">*</span><span class="Identifier">Service</span></span></tt> time and shared with the worker thread: jobs travel main-app -&gt; worker on the <tt class="docutils literal"><span class="pre"><span class="Identifier">jobs</span></span></tt> pair, replies travel worker -&gt; main-app on the <tt class="docutils literal"><span class="pre"><span class="Identifier">replies</span></span></tt> pair (kept separate so the main app can never dequeue its own job while waiting for a reply). Workers exit on the <tt class="docutils literal"><span class="pre"><span class="Identifier">ServiceStopAction</span></span></tt> poison pill sent by the generated <tt class="docutils literal"><span class="pre"><span class="Identifier">stop</span><span class="Operator">*</span><span class="Identifier">Service</span></span></tt> proc (both pairs stay registered for the service's lifetime, so neither queue closes underneath it).
     
   </dd>
 </div>
@@ -377,7 +394,7 @@
   <dt><pre><a href="#ServiceStopAction"><span class="Identifier">ServiceStopAction</span></a> <span class="Other">=</span> <span class="StringLit">&quot;__stop__&quot;</span></pre></dt>
   <dd>
     
-    Poison-pill <tt class="docutils literal"><span class="pre"><span class="Identifier">action</span></span></tt> telling a <tt class="docutils literal"><span class="pre"><span class="Identifier">ThreadService</span></span></tt> worker to exit its message loop. Sent by the generated <tt class="docutils literal"><span class="pre"><span class="Identifier">stop</span><span class="Operator">*</span><span class="Identifier">Service</span></span></tt> proc (<tt class="docutils literal"><span class="pre"><span class="Identifier">Chan</span></span></tt> has no <tt class="docutils literal"><span class="pre"><span class="Identifier">close</span></span></tt>).
+    Poison-pill <tt class="docutils literal"><span class="pre"><span class="Identifier">action</span></span></tt> telling a <tt class="docutils literal"><span class="pre"><span class="Identifier">ThreadService</span></span></tt> worker to exit its message loop. Sent by the generated <tt class="docutils literal"><span class="pre"><span class="Identifier">stop</span><span class="Operator">*</span><span class="Identifier">Service</span></span></tt> proc on the jobs pair's <tt class="docutils literal"><span class="pre"><span class="Identifier">sender</span></span></tt> half (the application keeps both pairs registered for the service's lifetime, so neither queue closes early).
     
   </dd>
 </div>
@@ -468,11 +485,11 @@
 </div>
 <div id="getServiceChan-procs-all">
   <div id="getServiceChan,Application,string">
-  <dt><pre><span class="Keyword">proc</span> <a href="#getServiceChan%2CApplication%2Cstring"><span class="Identifier">getServiceChan</span></a><span class="Other">(</span><span class="Identifier">app</span><span class="Other">:</span> <a href="#Application"><span class="Identifier">Application</span></a><span class="Other">;</span> <span class="Identifier">name</span><span class="Other">:</span> <span class="Identifier">string</span><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">Chan</span><span class="Other">[</span><a href="#ServiceMsg"><span class="Identifier">ServiceMsg</span></a><span class="Other">]</span> {.
+  <dt><pre><span class="Keyword">proc</span> <a href="#getServiceChan%2CApplication%2Cstring"><span class="Identifier">getServiceChan</span></a><span class="Other">(</span><span class="Identifier">app</span><span class="Other">:</span> <a href="#Application"><span class="Identifier">Application</span></a><span class="Other">;</span> <span class="Identifier">name</span><span class="Other">:</span> <span class="Identifier">string</span><span class="Other">)</span><span class="Other">:</span> <a href="#ServiceChan"><span class="Identifier">ServiceChan</span></a> {.
     <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">KeyError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
-    Return the application-owned channel for the <tt class="docutils literal"><span class="pre"><span class="Identifier">ThreadService</span></span></tt> called <tt class="docutils literal"><span class="pre"><span class="Identifier">name</span></span></tt>. Raises <tt class="docutils literal"><span class="pre"><span class="Identifier">KeyError</span></span></tt> when the service was not started.
+    Return the application-owned channel pairs for the <tt class="docutils literal"><span class="pre"><span class="Identifier">ThreadService</span></span></tt> called <tt class="docutils literal"><span class="pre"><span class="Identifier">name</span></span></tt> (a copy; the refcounted halves still share the same underlying queues). Raises <tt class="docutils literal"><span class="pre"><span class="Identifier">KeyError</span></span></tt> when the service was not started.
     
   </dd>
 </div>
@@ -495,7 +512,7 @@
     <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
-    Whether a channel is registered for the <tt class="docutils literal"><span class="pre"><span class="Identifier">ThreadService</span></span></tt> called <tt class="docutils literal"><span class="pre"><span class="Identifier">name</span></span></tt>.
+    Whether a channel pair is registered for the <tt class="docutils literal"><span class="pre"><span class="Identifier">ThreadService</span></span></tt> called <tt class="docutils literal"><span class="pre"><span class="Identifier">name</span></span></tt>.
     
   </dd>
 </div>
@@ -574,22 +591,22 @@
 <div id="recvServiceMsg-procs-all">
   <div id="recvServiceMsg,Application,string">
   <dt><pre><span class="Keyword">proc</span> <a href="#recvServiceMsg%2CApplication%2Cstring"><span class="Identifier">recvServiceMsg</span></a><span class="Other">(</span><span class="Identifier">app</span><span class="Other">:</span> <a href="#Application"><span class="Identifier">Application</span></a><span class="Other">;</span> <span class="Identifier">name</span><span class="Other">:</span> <span class="Identifier">string</span><span class="Other">)</span><span class="Other">:</span> <a href="#ServiceMsg"><span class="Identifier">ServiceMsg</span></a> {.
-    <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">KeyError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
+    <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">Exception</span><span class="Other">,</span> <span class="Identifier">KeyError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">RootEffect</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
-    Blocking receive of a <tt class="docutils literal"><span class="pre"><span class="Identifier">ServiceMsg</span></span></tt> from the <tt class="docutils literal"><span class="pre"><span class="Identifier">ThreadService</span></span></tt> called <tt class="docutils literal"><span class="pre"><span class="Identifier">name</span></span></tt>. Used for worker replies sent back on the shared channel.
+    Blocking receive of a <tt class="docutils literal"><span class="pre"><span class="Identifier">ServiceMsg</span></span></tt> from the <tt class="docutils literal"><span class="pre"><span class="Identifier">ThreadService</span></span></tt> called <tt class="docutils literal"><span class="pre"><span class="Identifier">name</span></span></tt>. Used for worker replies sent back on the replies channel.
     
   </dd>
 </div>
 
 </div>
 <div id="registerServiceChan-procs-all">
-  <div id="registerServiceChan,Application,string,Chan[ServiceMsg]">
-  <dt><pre><span class="Keyword">proc</span> <a href="#registerServiceChan%2CApplication%2Cstring%2CChan%5BServiceMsg%5D"><span class="Identifier">registerServiceChan</span></a><span class="Other">(</span><span class="Identifier">app</span><span class="Other">:</span> <a href="#Application"><span class="Identifier">Application</span></a><span class="Other">;</span> <span class="Identifier">name</span><span class="Other">:</span> <span class="Identifier">string</span><span class="Other">;</span> <span class="Identifier">ch</span><span class="Other">:</span> <span class="Identifier">Chan</span><span class="Other">[</span><a href="#ServiceMsg"><span class="Identifier">ServiceMsg</span></a><span class="Other">]</span><span class="Other">)</span> {.
+  <div id="registerServiceChan,Application,string,ServiceChan">
+  <dt><pre><span class="Keyword">proc</span> <a href="#registerServiceChan%2CApplication%2Cstring%2CServiceChan"><span class="Identifier">registerServiceChan</span></a><span class="Other">(</span><span class="Identifier">app</span><span class="Other">:</span> <a href="#Application"><span class="Identifier">Application</span></a><span class="Other">;</span> <span class="Identifier">name</span><span class="Other">:</span> <span class="Identifier">string</span><span class="Other">;</span> <span class="Identifier">ch</span><span class="Other">:</span> <a href="#ServiceChan"><span class="Identifier">ServiceChan</span></a><span class="Other">)</span> {.
     <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
-    Store the application-owned channel for the <tt class="docutils literal"><span class="pre"><span class="Identifier">ThreadService</span></span></tt> called <tt class="docutils literal"><span class="pre"><span class="Identifier">name</span></span></tt>. Called by the generated <tt class="docutils literal"><span class="pre"><span class="Identifier">start</span><span class="Operator">*</span><span class="Identifier">Service</span></span></tt> proc.
+    Store the application-owned channel pair for the <tt class="docutils literal"><span class="pre"><span class="Identifier">ThreadService</span></span></tt> called <tt class="docutils literal"><span class="pre"><span class="Identifier">name</span></span></tt>. Called by the generated <tt class="docutils literal"><span class="pre"><span class="Identifier">start</span><span class="Operator">*</span><span class="Identifier">Service</span></span></tt> proc.
     
   </dd>
 </div>
@@ -611,7 +628,7 @@
 <div id="tryRecvServiceMsg-procs-all">
   <div id="tryRecvServiceMsg,Application,string,ServiceMsg">
   <dt><pre><span class="Keyword">proc</span> <a href="#tryRecvServiceMsg%2CApplication%2Cstring%2CServiceMsg"><span class="Identifier">tryRecvServiceMsg</span></a><span class="Other">(</span><span class="Identifier">app</span><span class="Other">:</span> <a href="#Application"><span class="Identifier">Application</span></a><span class="Other">;</span> <span class="Identifier">name</span><span class="Other">:</span> <span class="Identifier">string</span><span class="Other">;</span> <span class="Identifier">dst</span><span class="Other">:</span> <span class="Keyword">var</span> <a href="#ServiceMsg"><span class="Identifier">ServiceMsg</span></a><span class="Other">)</span><span class="Other">:</span> <span class="Identifier">bool</span> {.
-    <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">KeyError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
+    <span><span class="Other pragmadots">...</span></span><span class="pragmawrap"><span class="Identifier">raises</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">Exception</span><span class="Other">,</span> <span class="Identifier">KeyError</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">tags</span><span class="Other">:</span> <span class="Other">[</span><span class="Identifier">RootEffect</span><span class="Other">]</span><span class="Other">,</span> <span class="Identifier">forbids</span><span class="Other">:</span> <span class="Other">[</span><span class="Other">]</span></span>.}</pre></dt>
   <dd>
     
     Non-blocking receive of a <tt class="docutils literal"><span class="pre"><span class="Identifier">ServiceMsg</span></span></tt> from the <tt class="docutils literal"><span class="pre"><span class="Identifier">ThreadService</span></span></tt> called <tt class="docutils literal"><span class="pre"><span class="Identifier">name</span></span></tt>.
@@ -804,7 +821,7 @@
       <div class="twelve-columns footer">
         <span class="nim-sprite"></span>
         <br>
-        <small style="color: var(--hint);">Made with Nim. Generated: 2026-11-25 15:28:51 UTC</small>
+        <small style="color: var(--hint);">Made with Nim. Generated: 2026-12-20 14:15:47 UTC</small>
       </div>
     </div>
   </div>
