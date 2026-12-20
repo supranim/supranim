@@ -53,7 +53,7 @@ type
     ThreadService = "ThreadService"
       ## Job-thread service: runs user code for as long as it wants
       ## in its own thread and talks to the main application through
-      ## the application-owned `Chan[ServiceMsg]`
+      ## the application-owned `ServiceChan` channel pair
       ## (see `core/application`). Cannot be built standalone.
     ThreadPoolService = "ThreadPoolService"
       ## Job-pool service over `supranim_tasks` `TaskManager`: N
@@ -117,7 +117,7 @@ type
       ## Server worker threads for standalone `WebService` (`> 1`
       ## uses the multi-threaded powpow server)
     queueSize*: int = 64
-      ## `Chan[ServiceMsg]` capacity for `ThreadService`
+      ## `ServiceChan` capacity for `ThreadService`
     timeoutMs*: int = 2000
       ## Default request/reply timeout hint for `ThreadService` api handles
     poolSize*: int = 4
@@ -543,11 +543,13 @@ macro initService*(serviceIdentifier, serviceConfig: untyped) =
   ##
   ## `ThreadService` services are job-threads: they run user code for as
   ## long as they want and talk to the main app through the
-  ## application-owned `Chan[ServiceMsg]`. Use `shared do:` for types
-  ## visible on both sides, `thread do:` for the worker body (the channel
-  ## is available via `get<Name>Channel()`), and `api do:` for the
-  ## main-thread handles. Top-level fields: `queueSize`, `timeoutMs`,
-  ## `autoStart`. Cannot be built as a standalone binary.
+  ## application-owned `ServiceChan` channel pairs. Use `shared do:`
+  ## for types visible on both sides, `thread do:` for the worker body
+  ## (the channel pairs are available via `get<Name>Channel()`:
+  ## receive jobs on `.jobs.receiver`, reply on `.replies.sender`),
+  ## and `api do:` for the main-thread handles. Top-level fields:
+  ## `queueSize`, `timeoutMs`, `autoStart`. Cannot be built as a
+  ## standalone binary.
   ##
   ## `ThreadPoolService` services wrap powpow's `ThreadPool`: N anonymous
   ## workers run submitted jobs, callbacks fire serialized on the pool
@@ -785,7 +787,7 @@ macro initService*(serviceIdentifier, serviceConfig: untyped) =
     # Handle definition of a ThreadService job-thread.
     # The worker runs user code for as long as it wants and talks
     # to the main application through the application-owned
-    # `Chan[ServiceMsg]` (see `core/application`). There is no
+    # `ServiceChan` pair (see `core/application`). There is no
     # HTTP server here, use `WebService` for thread-based web services.
     add serverHandle, quote do:
       when isMainModule:
@@ -818,14 +820,19 @@ macro initService*(serviceIdentifier, serviceConfig: untyped) =
       add serverHandle, backendNode
 
     add serverHandle, quote do:
-      var `chanIdent`: Chan[ServiceMsg]
+      # Imported here (WebService-style) so the `thread do:` body's
+      # `.sender.send` / `.receiver.recv` calls resolve without the
+      # service module importing `threading/channels` itself.
+      import pkg/threading/channels
+      var `chanIdent`: ServiceChan
       var `threadHandleIdent`: Thread[void]
       var `threadRunningIdent`: bool
 
-      proc `channelProcIdent`*(): ptr Chan[ServiceMsg] =
-        ## Return the application-owned channel of this service.
-        ## The worker thread uses it to receive jobs; the main
-        ## application uses it (or `sendServiceMsg`) to send them.
+      proc `channelProcIdent`*(): ptr ServiceChan =
+        ## Return the application-owned channel pairs of this service.
+        ## The worker thread receives jobs on `.jobs.receiver` and
+        ## replies on `.replies.sender`; the main application uses
+        ## `sendServiceMsg` / `recvServiceMsg` (the same pairs).
         addr `chanIdent`
 
       proc `threadProcIdent`() {.thread.} =
@@ -834,10 +841,13 @@ macro initService*(serviceIdentifier, serviceConfig: untyped) =
 
       proc `startProcIdent`*(app: Application,
           queueSize: int = `queueSizeLit`): bool =
-        ## Create the application-owned channel, register it on `app`
-        ## and spawn the worker thread. Returns `false` when already running.
+        ## Create the application-owned channels (jobs + replies),
+        ## register them on `app` and spawn the worker thread.
+        ## Returns `false` when already running.
         if `threadRunningIdent`: return false
-        `chanIdent` = newChan[ServiceMsg](queueSize)
+        `chanIdent` = ServiceChan(
+          jobs: newChan[ServiceMsg](queueSize),
+          replies: newChan[ServiceMsg](queueSize))
         app.registerServiceChan(`serviceNameLit`, `chanIdent`)
         createThread(`threadHandleIdent`, `threadProcIdent`)
         `threadRunningIdent` = true
@@ -848,7 +858,7 @@ macro initService*(serviceIdentifier, serviceConfig: untyped) =
         ## The worker must exit its loop on `isServiceStop(msg)`.
         ## Returns `false` when not running.
         if not `threadRunningIdent`: return false
-        `chanIdent`.send(ServiceMsg(action: ServiceStopAction, payload: ""))
+        discard `chanIdent`.jobs.sender.send(ServiceMsg(action: ServiceStopAction, payload: ""))
         joinThread(`threadHandleIdent`)
         `threadRunningIdent` = false
         true

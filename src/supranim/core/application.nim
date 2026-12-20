@@ -35,8 +35,8 @@ export Configuration, ConfigurationFormat, ConfigValue, ConfigError,
 # NOTE: `threading/channels` is intentionally NOT re-exported here.
 # It provides generic `send`/`recv` overloads that would leak into every
 # importer and break overload resolution in macro-generated code.
-# `Chan`/`ServiceMsg` reach service code via `supranim/core/services`,
-# which imports `threading/channels` directly.
+# `ServiceChan`/`ServiceMsg` reach service code via
+# `supranim/core/services`, which imports `threading/channels` directly.
 
 type
   JsonString* = string  # an alias for JSON string
@@ -47,13 +47,29 @@ type
   ServiceMsg* = object
     ## Envelope exchanged between the main application and
     ## channel-based (`ThreadService`) services.
-    ## The `Application` owns one `Chan[ServiceMsg]` per service,
-    ## created at `start*Service` time and shared with the worker thread.
-    ## There is no `close` for `Chan`; workers exit on the `ServiceStopAction`
-    ## poison pill sent by the generated `stop*Service` proc.
+    ## The `Application` owns one `ServiceChan` per service, created at
+    ## `start*Service` time and shared with the worker thread: jobs
+    ## travel main-app -> worker on the `jobs` pair, replies travel
+    ## worker -> main-app on the `replies` pair (kept separate so the
+    ## main app can never dequeue its own job while waiting for a
+    ## reply). Workers exit on the `ServiceStopAction` poison pill
+    ## sent by the generated `stop*Service` proc (both pairs stay
+    ## registered for the service's lifetime, so neither queue closes
+    ## underneath it).
     id*: int64
     action*: string
     payload*: string
+
+  ServiceChan* = object
+    ## Channel pairs of a `ThreadService` (see
+    ## `pkg/threading/channels`): send on a pair's `sender` half,
+    ## receive on its `receiver` half.
+    jobs*: ChannelPair[ServiceMsg]
+      ## Main application -> worker thread (`sender` sends jobs,
+      ## `receiver` receives them in the worker).
+    replies*: ChannelPair[ServiceMsg]
+      ## Worker thread -> main application (`sender` sends replies
+      ## in the worker, `receiver` receives them in the main app).
 
   ApplicationObject = object
     key*: Uuid
@@ -79,11 +95,11 @@ type
     router*: HttpRouterInstance
       ## The HTTP router instance that manages route registration and request handling.
       ## This is initialized during application setup.
-    threadChans*: TableRef[string, Chan[ServiceMsg]]
-      ## Application-owned channels for `ThreadService` job-threads,
-      ## keyed by service name. Created by the generated `start*Service`
-      ## proc, looked up by the generated `api` handles and by
-      ## `sendServiceMsg` / `recvServiceMsg` below.
+    threadChans*: TableRef[string, ServiceChan]
+      ## Application-owned channel pairs for `ThreadService`
+      ## job-threads, keyed by service name. Created by the generated
+      ## `start*Service` proc, looked up by the generated `api` handles
+      ## and by `sendServiceMsg` / `recvServiceMsg` below.
 
   AppConfigDefect* = object of CatchableError
 
@@ -106,7 +122,7 @@ proc initApplication* =
   once(onceApp):
     App = createShared(ApplicationObject)
     App[].applicationPaths = ApplicationPaths()
-    App[].threadChans = newTable[string, Chan[ServiceMsg]]()
+    App[].threadChans = newTable[string, ServiceChan]()
 
 proc appInstance*: Application =
   ## Returns the singleton application instance
@@ -807,20 +823,24 @@ proc getAddress*(app: Application): lent string =
 
 const ServiceStopAction* = "__stop__"
   ## Poison-pill `action` telling a `ThreadService` worker to exit its
-  ## message loop. Sent by the generated `stop*Service` proc
-  ## (`Chan` has no `close`).
+  ## message loop. Sent by the generated `stop*Service` proc on the
+  ## jobs pair's `sender` half (the application keeps both pairs
+  ## registered for the service's lifetime, so neither queue closes
+  ## early).
 
-proc registerServiceChan*(app: Application, name: string, ch: Chan[ServiceMsg]) =
-  ## Store the application-owned channel for the `ThreadService` called `name`.
-  ## Called by the generated `start*Service` proc.
+proc registerServiceChan*(app: Application, name: string, ch: ServiceChan) =
+  ## Store the application-owned channel pair for the `ThreadService`
+  ## called `name`. Called by the generated `start*Service` proc.
   app.threadChans[name] = ch
 
 proc hasServiceChan*(app: Application, name: string): bool =
-  ## Whether a channel is registered for the `ThreadService` called `name`.
+  ## Whether a channel pair is registered for the `ThreadService` called `name`.
   result = app.threadChans.hasKey(name)
 
-proc getServiceChan*(app: Application, name: string): Chan[ServiceMsg] =
-  ## Return the application-owned channel for the `ThreadService` called `name`.
+proc getServiceChan*(app: Application, name: string): ServiceChan =
+  ## Return the application-owned channel pairs for the
+  ## `ThreadService` called `name` (a copy; the refcounted halves
+  ## still share the same underlying queues).
   ## Raises `KeyError` when the service was not started.
   result = app.threadChans[name]
 
@@ -829,18 +849,19 @@ proc sendServiceMsg*(app: Application, name, action: string,
   ## Non-blocking send of a `ServiceMsg` to the `ThreadService` called `name`.
   ## Returns `false` when no channel is registered or the queue is full.
   if likely(app.threadChans.hasKey(name)):
-    return app.threadChans[name].trySend(ServiceMsg(id: id, action: action, payload: payload))
+    return app.threadChans[name].jobs.sender.trySend(
+      ServiceMsg(id: id, action: action, payload: payload))
   false
 
 proc recvServiceMsg*(app: Application, name: string): ServiceMsg =
   ## Blocking receive of a `ServiceMsg` from the `ThreadService` called `name`.
-  ## Used for worker replies sent back on the shared channel.
-  result = app.threadChans[name].recv()
+  ## Used for worker replies sent back on the replies channel.
+  result = app.threadChans[name].replies.receiver.recv()
 
 proc tryRecvServiceMsg*(app: Application, name: string, dst: var ServiceMsg): bool =
   ## Non-blocking receive of a `ServiceMsg` from the `ThreadService` called `name`.
   if likely(app.threadChans.hasKey(name)):
-    return app.threadChans[name].tryRecv(dst)
+    return app.threadChans[name].replies.receiver.tryRecv(dst)
   false
 
 template isServiceStop*(msg: ServiceMsg): bool =

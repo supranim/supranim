@@ -16,10 +16,10 @@ initService Worker[ThreadService]:
   thread do:
     let ch = getWorkerChannel()
     while true:
-      let msg = ch[].recv()
+      let msg = ch[].jobs.receiver.recv()
       if isServiceStop(msg):
         break
-      ch[].send(ServiceMsg(id: msg.id, action: "done:" & msg.action,
+      discard ch[].replies.sender.send(ServiceMsg(id: msg.id, action: "done:" & msg.action,
         payload: msg.payload.toUpperAscii()))
 
   api do:
