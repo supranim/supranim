@@ -1,6 +1,6 @@
 # Package
 
-version       = "0.1.14"
+version       = "0.1.15"
 author        = "OpenPeeps"
 description   = "A full-featured web framework for Nim"
 license       = "MIT"
@@ -12,12 +12,12 @@ requires "threading >= 0.3.0"
 requires "semver >= 1.2.3"
 requires "kapsis >= 0.5.1"
 
-requires "powpow >= 0.2.4"
+requires "powpow >= 0.3.0"
 requires "supranim_tasks >= 0.1.0"
 requires "ozark >= 0.2.0"
 requires "emitter >= 0.3.0"
-requires "nimcypher >= 0.1.0"
+requires "nimcypher >= 0.5.2"
 requires "openparser >= 0.4.2"
-requires "mimedb >= 0.1.1"
+requires "mimedb >= 0.1.5"
 requires "flysystem >= 0.2.3"
 
